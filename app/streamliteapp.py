@@ -21,7 +21,7 @@ st.set_page_config(
 # ============================================
 @st.cache_resource
 def load_model():
-    return joblib.load('../models/rf_model.joblib')
+    return joblib.load('rf_model.joblib')
 
 model = load_model()
 
