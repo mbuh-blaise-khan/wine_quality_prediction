@@ -19,9 +19,23 @@ st.set_page_config(
 # ============================================
 # LOAD MODEL
 # ============================================
+import os
+
 @st.cache_resource
 def load_model():
-    return joblib.load('rf_model.joblib')
+    # Try multiple paths
+    paths = [
+        'rf_model.joblib',
+        '../models/rf_model.joblib',
+        'models/rf_model.joblib'
+    ]
+    for path in paths:
+        if os.path.exists(path):
+            return joblib.load(path)
+    
+    # If no model found
+    st.error("⚠️ Model file not found. Please ensure 'rf_model.joblib' is in the app folder.")
+    st.stop()
 
 model = load_model()
 
