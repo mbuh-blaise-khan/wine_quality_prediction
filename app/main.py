@@ -1,83 +1,65 @@
-# all the imputs are in g/dm³ or g/L(grams per liter) excep
-# % vol  for  Alcohol is in % volume (percentage)
+from fastapi import FastAPI
+import pickle
+import numpy as np
+from pydantic import BaseModel
+import os
 
-from fastapi import FastAPI   # Web framework for building APIs - handles routing, requests, responses
-import pickle                 # Loads the saved machine learning model from .pkl file
-import numpy as np            # Converts input data to numerical arrays for model prediction
-from pydantic import BaseModel # Defines data validation schema - ensures input has correct types
+# Load model
+model_paths = [
+    '../models/wine_quality_model.pkl',
+    'models/wine_quality_model.pkl',
+    'wine_quality_model.pkl'
+]
 
-# Open and read the binary pickle file containing the trained model
-with open('../models/wine_quality_model.pkl', 'rb') as f:
-    # Load the serialized model into the 'model' variable for use
-    model = pickle.load(f)
+model = None
+for path in model_paths:
+    if os.path.exists(path):
+        with open(path, 'rb') as f:
+            model = pickle.load(f)
+        break
 
-# Initialize the FastAPI application instance with a custom title
-app = FastAPI(title = 'Wine Quality Prediction API')
+if model is None:
+    raise FileNotFoundError("Model not found")
 
-# Define a data validation schema for a single wine's features
+app = FastAPI(title='Wine Quality Prediction API')
+
 class WineData(BaseModel):
-    fixed_acidity : float       # Requires fixed acidity as a decimal number
-    volatile_acidity: float     
-    citric_acid : float         
-    chlorides : float           
-    total_sulfur_dioxide : float 
-    density : float             
-    sulphates :float            
-    alcohol : float             
+    fixed_acidity: float
+    volatile_acidity: float
+    citric_acid: float
+    chlorides: float
+    total_sulfur_dioxide: float
+    density: float
+    sulphates: float
+    alcohol: float
 
-# Define a GET route for the root URL of the API
 @app.get('/')
-# Function that runs when someone visits the root URL
 def home():
-    return{'Message': "Welcome to the Wine Quality Prediction API model. Please use the /predict endpoint to get predictions."}
+    return {'Message': "Welcome to the Wine Quality Prediction API. Use /predict endpoint."}
 
-# Define a POST route for predicting a single wine's quality
 @app.post('/predict')
-# Function that accepts validated single wine data from the user
 def predict_quality(data: WineData):
-    # Convert the input features into a 2D numpy array for the model
     features = np.array([[
-        data.fixed_acidity,      # Extract fixed acidity value
-        data.volatile_acidity,   
-        data.citric_acid,        
-        data.chlorides,          
-        data.total_sulfur_dioxide, 
-        data.density,            
-        data.sulphates,          
-        data.alcohol             
+        data.fixed_acidity, data.volatile_acidity, data.citric_acid,
+        data.chlorides, data.total_sulfur_dioxide, data.density,
+        data.sulphates, data.alcohol
     ]])
-    # Get the predicted quality class label (first element of output)
     prediction = model.predict(features)[0]
-    # Get the calculated prediction probabilities for each class
     probabilities = model.predict_proba(features)[0]
-    # Find highest probability, convert to percentage, and cast to float
-    confidence = float(np.max(probabilities)* 100)
+    confidence = float(np.max(probabilities) * 100)
+    return {"Quality": prediction, "Confidence": confidence}
 
-    # Return the single prediction and confidence score as JSON
-    return {
-        "Quality": prediction ,  # The predicted quality class
-        "Confidence": confidence # The certainty percentage
-    }
-
-# Define a data validation schema for holding multiple wines
 class MultipleData(BaseModel):
-    wines: list[WineData]       # Requires a list containing multiple WineData objects
+    wines: list[WineData]
 
-
-# Define a POST route for predicting multiple wines at once
 @app.post('/predict_multiple')
-# Function that accepts a list of multiple wines from the user
 def predict_multiple(data: MultipleData):
-    features = np.array([[wine.fixed_acidity, wine.volatile_acidity, wine.citric_acid, wine.chlorides,
-                         wine.total_sulfur_dioxide, wine.density, wine.sulphates, wine.alcohol] for wine in data.wines])
-
-    # Generate a list of quality predictions for all input rows at once
+    features = np.array([[
+        w.fixed_acidity, w.volatile_acidity, w.citric_acid,
+        w.chlorides, w.total_sulfur_dioxide, w.density,
+        w.sulphates, w.alcohol
+    ] for w in data.wines])
     predictions = model.predict(features)
-    # Generate array of class probabilities for all input rows at once
     probabilities = model.predict_proba(features)
-    # Calculate the max confidence percentage for each wine row in a list
-    confidences = [float(np.max(prob)* 100) for prob in probabilities]
-    # Pair up predictions and confidences into a list of dictionaries
-    results = [{"Quality": pred, "Confidence": conf} for pred, conf in zip(predictions, confidences)]
-    # Return the list of structured results back to the user as JSON
-    return results
+    confidences = [float(np.max(prob) * 100) for prob in probabilities]
+    return [{"Quality": pred, "Confidence": conf} for pred, conf in zip(predictions, confidences)]
