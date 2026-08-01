@@ -4,8 +4,7 @@ import joblib
 import numpy as np
 import os
 
-# Load your trained model (adjust the path as needed)
-# This example assumes the model file is in a 'models' folder
+# Load model
 model_path = os.path.join(os.path.dirname(__file__), '..', 'models', 'rf_model.joblib')
 model = joblib.load(model_path)
 
@@ -41,4 +40,4 @@ iface = gr.Interface(
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 7860))
-    iface.launch(server_name="0.0.0.0", server_port=port)
+    iface.launch(server_name="0.0.0.0", server_port=port, share=False)
